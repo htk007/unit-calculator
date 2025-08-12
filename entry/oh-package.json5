@@ -5,6 +5,10 @@
   "main": "",
   "author": "",
   "license": "",
+  "scripts": {
+    "format": "prettier --write 'src/main/ets/**/*.ts' 'src/main/ets/**/*.ets'",
+    "lint": "eslint 'src/main/ets/**/*.ts' 'src/main/ets/**/*.ets'"
+  },
   "dependencies": {}
 }
 

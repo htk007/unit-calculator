@@ -42,6 +42,8 @@ entry/src/main/ets/
 |   |---CalcResultComponent.ets    // Result display component
 |   |---CalculatorComponent.ets    // Main calculator component
 |   |---UnitButton.ets             // Unit conversion button component
+|---constants
+|   |---UnitConstants.ts           // Constants for unit conversions
 |---entryability
 |   |---EntryAbility.ets           // Main application entry ability
 |---entrybackupability

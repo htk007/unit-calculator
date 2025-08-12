@@ -2,15 +2,27 @@
   "string": [
     {
       "name": "module_desc",
-      "value": "module description"
+      "value": "A versatile unit converter for HarmonyOS smartwatches."
     },
     {
       "name": "EntryAbility_desc",
-      "value": "description"
+      "value": "Main entry point for the Unit Calculator app."
     },
     {
       "name": "EntryAbility_label",
-      "value": "label"
+      "value": "UnitCalc"
+    },
+    {
+      "name": "cancel",
+      "value": "Cancel"
+    },
+    {
+      "name": "ok",
+      "value": "OK"
+    },
+    {
+      "name": "error_incompatible_units",
+      "value": "Incompatible or unknown unit types."
     }
   ]
 }

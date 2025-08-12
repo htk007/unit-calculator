@@ -10,8 +10,15 @@ export struct CalculatorComponent {
   @State private fromUnit: AnyUnit = LengthUnit.CENTIMETER;
   @State private toUnit: AnyUnit = LengthUnit.METER;
   @State unitCategory: string = converters[0].category;
+  @State private errorMessage: string = '';
+
   private unitCategories: string[] = converters.map((e) => e.category)
   private context: UIContext = this.getUIContext();
+  private buttonLayout: string[][] = [
+    ['7', '8', '9', 'C'],
+    ['4', '5', '6', '.'],
+    ['1', '2', '3', '0']
+  ];
 
   convertUnit(value: number): number {
     const converter = converters.find(entry =>
@@ -19,7 +26,7 @@ export struct CalculatorComponent {
     );
 
     if (!converter) {
-      throw new Error('Incompatible or unknown unit types.');
+      throw new Error(this.context.resourceManager.getStringSync($r('app.string.error_incompatible_units')));
     }
     return converter.fn(value, this.fromUnit, this.toUnit);
   }
@@ -32,35 +39,60 @@ export struct CalculatorComponent {
 
   selectedUnitIndex(unit: AnyUnit): number {
     const converter = this.currentConverter();
-
     const selectedIndex = (converter?.units ?? LENGTH_UNITS).indexOf(unit);
-    if (selectedIndex < 0) {
-      return 0;
-    }
-    return selectedIndex;
+    return selectedIndex < 0 ? 0 : selectedIndex;
   }
 
-  updateFromNumber(newNum: string) {
-    console.log(this.fromNumber);
-    if (newNum === '.' && this.fromNumber === '0') {
-      this.fromNumber = '0.';
-    } else if (newNum === 'C') {
-      this.fromNumber = '0'
-      this.toNumber = '0'
-    } else if (this.fromNumber.length === 1 && this.fromNumber.startsWith('0')) {
-      this.fromNumber = newNum;
-      this.toNumber = this.convertUnit(Number(newNum)).toString();
-    } else if (newNum === '.' && this.fromNumber.includes('.')) {
-      return;
+  handleInput(input: string) {
+    this.errorMessage = ''; // Clear previous errors
+    try {
+      switch (input) {
+        case 'C':
+          this.clear();
+          break;
+        case '.':
+          this.appendDecimal();
+          break;
+        default:
+          this.appendNumber(input);
+          break;
+      }
+      this.updateConversion();
+    } catch (error) {
+      this.errorMessage = error.message;
+    }
+  }
+
+  private appendNumber(num: string) {
+    if (this.fromNumber.length >= 12) return; // Limit input length
+    if (this.fromNumber === '0') {
+      this.fromNumber = num;
     } else {
-      this.fromNumber += newNum;
-      this.toNumber = this.convertUnit(Number(this.fromNumber)).toString();
-      console.log(this.toNumber);
+      this.fromNumber += num;
+    }
+  }
+
+  private appendDecimal() {
+    if (!this.fromNumber.includes('.')) {
+      this.fromNumber += '.';
+    }
+  }
+
+  private clear() {
+    this.fromNumber = '0';
+    this.toNumber = '0';
+  }
+
+  private updateConversion() {
+    const value = parseFloat(this.fromNumber);
+    if (!isNaN(value)) {
+      this.toNumber = this.convertUnit(value).toString();
     }
   }
 
   build() {
     Column() {
+      // ... (rest of the build method is the same)
       CalcResultComponent({
         fromNumber: this.fromNumber,
         toNumber: this.toNumber,
@@ -72,15 +104,15 @@ export struct CalculatorComponent {
             range: this.unitCategories,
             selected: this.unitCategories.indexOf(this.unitCategory),
             onAccept: (value: TextPickerResult) => {
-              const newCat = this.unitCategories.find((_, i) => i === value.index);
-              if (!newCat) {
-                return;
-              }
-              if (newCat !== this.unitCategory) {
+              const newCat = this.unitCategories[value.index];
+              if (newCat && newCat !== this.unitCategory) {
                 this.unitCategory = newCat;
-                this.fromUnit = converters.find((e) => e.category === newCat)?.units[0];
-                this.toUnit = converters.find((e) => e.category === newCat)?.units[1];
-                this.toNumber = this.convertUnit(Number(this.fromNumber)).toString();
+                const converter = converters.find((e) => e.category === newCat);
+                if (converter) {
+                  this.fromUnit = converter.units[0];
+                  this.toUnit = converter.units[1];
+                  this.updateConversion();
+                }
               }
             },
           })
@@ -91,14 +123,11 @@ export struct CalculatorComponent {
             selected: this.selectedUnitIndex(this.fromUnit),
             onAccept: (value: TextPickerResult) => {
               const newUnit = this.currentConverter()?.units.find((unit) => unit === value.value);
-              if (!newUnit) {
-                return;
+              if (newUnit) {
+                if (newUnit === this.toUnit) this.toUnit = this.fromUnit;
+                this.fromUnit = newUnit;
+                this.updateConversion();
               }
-              if (newUnit === this.toUnit) {
-                this.toUnit = this.fromUnit;
-              }
-              this.fromUnit = newUnit;
-              this.toNumber = this.convertUnit(Number(this.fromNumber)).toString();
             },
           })
         },
@@ -108,18 +137,22 @@ export struct CalculatorComponent {
             selected: this.selectedUnitIndex(this.toUnit),
             onAccept: (value: TextPickerResult) => {
               const newUnit = this.currentConverter()?.units.find((unit) => unit === value.value);
-              if (!newUnit) {
-                return;
+              if (newUnit) {
+                if (newUnit === this.fromUnit) this.fromUnit = this.toUnit;
+                this.toUnit = newUnit;
+                this.updateConversion();
               }
-              if (newUnit === this.fromUnit) {
-                this.fromUnit = this.toUnit;
-              }
-              this.toUnit = newUnit;
-              this.toNumber = this.convertUnit(Number(this.fromNumber)).toString();
             },
           })
         }
       })
+
+      if (this.errorMessage) {
+        Text(this.errorMessage)
+          .fontColor(Color.Red)
+          .fontSize('12vp')
+          .margin({ top: '4vp' })
+      }
 
       Divider()
         .margin({ top: '2vp' })
@@ -127,102 +160,19 @@ export struct CalculatorComponent {
         .color('#ffececec')
 
       Column({ space: '4vp' }) {
-        Row({ space: '4vp' }) {
-          CalcButton({
-            text: '7',
-            onBtnClick: () => {
-              this.updateFromNumber('7');
-            }
-          }).layoutWeight(1)
-
-          CalcButton({
-            text: '8',
-            onBtnClick: () => {
-              this.updateFromNumber('8');
-            }
-          }).layoutWeight(1)
-
-          CalcButton({
-            text: '9',
-            onBtnClick: () => {
-              this.updateFromNumber('9');
-            }
-          }).layoutWeight(1)
-
-          CalcButton({
-            text: 'C',
-            color: '#ffd6ca82',
-            onBtnClick: () => {
-              this.updateFromNumber('C');
-            }
-          }).layoutWeight(1)
-        }
-        .justifyContent(FlexAlign.Center)
-        .width('100%')
-
-        Row({ space: '4vp' }) {
-          CalcButton({
-            text: '4',
-            onBtnClick: () => {
-              this.updateFromNumber('4');
-            }
-          }).layoutWeight(1)
-
-          CalcButton({
-            text: '5',
-            onBtnClick: () => {
-              this.updateFromNumber('5');
-            }
-          }).layoutWeight(1)
-
-          CalcButton({
-            text: '6',
-            onBtnClick: () => {
-              this.updateFromNumber('6');
-            }
-          }).layoutWeight(1)
-
-          CalcButton({
-            text: '.',
-            onBtnClick: () => {
-              this.updateFromNumber('.');
-            }
-          }).layoutWeight(1)
-        }
-        .justifyContent(FlexAlign.Center)
-        .width('100%')
-
-        Row({ space: '4vp' }) {
-          CalcButton({
-            text: '1',
-            onBtnClick: () => {
-              this.updateFromNumber('1');
-            }
-          }).layoutWeight(1)
-
-          CalcButton({
-            text: '2',
-            onBtnClick: () => {
-              this.updateFromNumber('2');
-            }
-          }).layoutWeight(1)
-
-          CalcButton({
-            text: '3',
-            onBtnClick: () => {
-              this.updateFromNumber('3');
-            }
-          }).layoutWeight(1)
-
-          CalcButton({
-            text: '0',
-            onBtnClick: () => {
-              this.updateFromNumber('0');
-            }
-          }).layoutWeight(1)
-        }
-        .justifyContent(FlexAlign.Center)
-        .width('100%')
+        ForEach(this.buttonLayout, (row: string[]) => {
+          Row({ space: '4vp' }) {
+            ForEach(row, (buttonText: string) => {
+              CalcButton({
+                text: buttonText,
+                color: buttonText === 'C' ? '#ffd6ca82' : undefined,
+                onBtnClick: () => this.handleInput(buttonText)
+              }).layoutWeight(1)
+            })
+          }
+          .justifyContent(FlexAlign.Center)
+          .width('100%')
+        })
       }
       .margin({ top: '2vp' })
       .padding({ left: '32vp', right: '32vp' })
